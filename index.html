@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brand Registration</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #121212; color: white; display: flex; justify-content: center; padding: 40px; }
+        .card { background: #1e1e1e; padding: 30px; border-radius: 12px; width: 100%; max-width: 400px; border: 1px solid #333; }
+        input, button { width: 100%; padding: 12px; margin: 10px 0; border-radius: 6px; border: 1px solid #444; background: #2c2c2c; color: white; }
+        button { background: #ffca28; color: black; font-weight: bold; border: none; cursor: pointer; }
+        button:disabled { background: #555; cursor: not-allowed; }
+        .note { font-size: 13px; color: #aaa; text-align: center; margin-top: 15px; }
+        #recaptcha-container { margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Brand Promo Signup</h2>
+    <form id="promoForm">
+        <input type="text" id="brandName" placeholder="Brand Name" required>
+        <label style="font-size: 12px; color: #888;">Brand Image:</label>
+        <input type="file" id="brandImage" accept="image/*" required>
+        <input type="email" id="email" placeholder="Email Address" required>
+        <input type="tel" id="phone" placeholder="+91 9876543210" required>
+        
+        <div id="recaptcha-container"></div>
+        <button type="button" id="sendOtpBtn">Get Phone OTP</button>
+
+        <div id="otpBox" style="display:none;">
+            <input type="text" id="otpCode" placeholder="Enter 6-digit Code">
+            <button type="button" id="verifyOtpBtn">Verify OTP</button>
+        </div>
+
+        <p class="note">"Based on donating amount and brand we will contact you soon."</p>
+        <button type="submit" id="submitBtn" disabled>Submit Final Details</button>
+    </form>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyBDwfCX8IpuPPSqwIcmMQ6m_QRDfZnImIo",
+        authDomain: "brand-promo-system.firebaseapp.com",
+        projectId: "brand-promo-system",
+        storageBucket: "brand-promo-system.firebasestorage.app",
+        messagingSenderId: "863014216310",
+        appId: "1:863014216310:web:e6128c38fe469809fb3557"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let confirmationResult;
+
+    window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', { 'size': 'normal' });
+
+    document.getElementById('sendOtpBtn').onclick = async () => {
+        const phone = document.getElementById('phone').value;
+        try {
+            confirmationResult = await signInWithPhoneNumber(auth, phone, window.recaptchaVerifier);
+            alert("OTP Sent to your phone!");
+            document.getElementById('otpBox').style.display = 'block';
+        } catch (e) { alert(e.message); }
+    };
+
+    document.getElementById('verifyOtpBtn').onclick = async () => {
+        const code = document.getElementById('otpCode').value;
+        try {
+            await confirmationResult.confirm(code);
+            alert("Verified! You can now submit.");
+            document.getElementById('submitBtn').disabled = false;
+        } catch (e) { alert("Invalid OTP"); }
+    };
+
+    const fileToBase64 = file => new Promise((res, rej) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => res(reader.result);
+        reader.onerror = e => rej(e);
+    });
+
+    document.getElementById('promoForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('submitBtn');
+        btn.innerText = "Processing...";
+        
+        try {
+            const imgFile = document.getElementById('brandImage').files[0];
+            const base64Img = await fileToBase64(imgFile);
+
+            await addDoc(collection(db, "submissions"), {
+                brand: document.getElementById('brandName').value,
+                email: document.getElementById('email').value,
+                phone: document.getElementById('phone').value,
+                image: base64Img,
+                timestamp: new Date()
+            });
+
+            alert("Success! Data stored in Brand-Promo-System.");
+            location.reload();
+        } catch (e) { alert(e.message); }
+    };
+</script>
+</body>
+</html>
